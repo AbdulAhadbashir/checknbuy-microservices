@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>CheckNBuy - Dashboard</title>
+    <style>
+        body { font-family: sans-serif; padding: 20px; background: #f4f6f9; }
+        .container { max-width: 800px; margin: auto; background: white; padding: 25px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        h1 { color: #0f62fe; }
+        select { width: 100%; padding: 10px; margin-bottom: 20px; font-size: 16px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #ddd; }
+        th { background: #0f62fe; color: white; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>CheckNBuy Evaluation Dashboard</h1>
+    
+    <label><b>Select Product:</b></label>
+    <select id="productDropdown">
+        <option value="">-- Select --</option>
+    </select>
+
+    <div id="dealerContainer" style="display:none;">
+        <label><b>Select Dealer Perspective:</b></label>
+        <select id="dealerDropdown">
+            <option value="">-- Select --</option>
+            <option value="all">All Dealers (Compare)</option>
+        </select>
+    </div>
+
+    <div id="results" style="display:none;">
+        <h3>Pricing Evaluation Matrix</h3>
+        <table>
+            <thead>
+                <tr><th>Dealer</th><th>Price</th></tr>
+            </thead>
+            <tbody id="pricingBody"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    const PRODUCT_DETAILS_URL = "http://127.0.0.1:5000";
+    const DEALER_PRICING_URL = "http://localhost:3000";
+    let currentPrices = [];
+
+    // Preload Products
+    document.addEventListener("DOMContentLoaded", () => {
+        fetch(`${PRODUCT_DETAILS_URL}/api/products`)
+            .then(r => r.json())
+            .then(data => {
+                const dp = document.getElementById("productDropdown");
+                data.forEach(p => {
+                    let opt = document.createElement("option");
+                    opt.value = p.id;
+                    opt.textContent = p.name;
+                    dp.appendChild(opt);
+                });
+            }).catch(e => alert("Error connecting to Python service: " + e));
+    });
+
+    // Load Dealers
+    document.getElementById("productDropdown").addEventListener("change", (e) => {
+        const pId = e.target.value;
+        if(!pId) return;
+        fetch(`${DEALER_PRICING_URL}/api/pricing/${pId}`)
+            .then(r => r.json())
+            .then(data => {
+                currentPrices = data;
+                const dd = document.getElementById("dealerDropdown");
+                dd.length = 2;
+                data.forEach(item => {
+                    let opt = document.createElement("option");
+                    opt.value = item.dealer;
+                    opt.textContent = item.dealer;
+                    dd.appendChild(opt);
+                });
+                document.getElementById("dealerContainer").style.display = "block";
+                document.getElementById("results").style.display = "none";
+            });
+    });
+
+    // Show pricing
+    document.getElementById("dealerDropdown").addEventListener("change", (e) => {
+        const val = e.target.value;
+        if(!val) return;
+        const tbody = document.getElementById("pricingBody");
+        tbody.innerHTML = "";
+        document.getElementById("results").style.display = "block";
+
+        if(val === "all") {
+            currentPrices.forEach(i => {
+                tbody.innerHTML += `<tr><td>${i.dealer}</td><td>$${i.price}</td></tr>`;
+            });
+        } else {
+            const match = currentPrices.find(i => i.dealer === val);
+            tbody.innerHTML = `<tr><td>${match.dealer}</td><td>$${match.price}</td></tr>`;
+        }
+    });
+</script>
+</body>
+</html>
